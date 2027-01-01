@@ -95,8 +95,8 @@ class Settings(BaseSettings):
     EVENT_BUFFER_SIZE: int = 10000
 
     # LLM Config
-    LLM_PROVIDER: str = "openai"
-    LLM_DEFAULT_MODEL: str = "gpt-5-nano"
+    LLM_PROVIDER: str = "openrouter"
+    LLM_DEFAULT_MODEL: str = "openai/gpt-oss-20b"
     LLM_DEFAULT_TEMPERATURE: float = 1
     LLM_MAX_TOKENS: int = 5000
     LLM_TIMEOUT: int = 60
@@ -109,7 +109,7 @@ class Settings(BaseSettings):
     # OpenAI Config
     OPENAI_API_KEY: str = ""
     OPENAI_BASE_URL: str | None = None
-    OPENAI_API_MODE: Literal["responses", "chat_completions"] = "responses"
+    OPENAI_API_MODE: Literal["responses", "chat_completions"] = "chat_completions"
 
     # OpenRouter Config
     OPENROUTER_API_KEY: str = ""

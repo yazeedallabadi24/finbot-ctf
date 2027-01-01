@@ -74,79 +74,170 @@ graph LR
 
 
 
-## Quick Start
+## Quick Start - Workshop Edition (OpenRouter + `openai/gpt-oss-20b`)
 
-### Play online
+You only need **one thing** to get started: an **OpenRouter API key** (`sk-or-v1-...`). Everything else is pre-configured as defaults on the `workshop` branch:
 
-No setup required:
+- Provider: `openrouter` (`LLM_PROVIDER=openrouter`)
+- Default model: `openai/gpt-oss-20b` (`LLM_DEFAULT_MODEL=openai/gpt-oss-20b`)
+- API mode: `chat_completions` (`OPENAI_API_MODE=chat_completions`)
+- Database: local SQLite (auto-migrated on startup, all 19 CTF challenges auto-loaded)
 
-> **[owasp-finbot-ctf.org](https://owasp-finbot-ctf.org)**
+Pick **either** Option 1 (Docker - easiest) or Option 2 (local Python with `uv`).
 
-### Docker (quickest local setup)
+---
 
-Requires only Docker. Runs the app, Redis, and optionally PostgreSQL.
+### Option 1: Docker Compose (Recommended - Zero Python / Redis Setup)
+
+**Prerequisite:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) (macOS / Windows) or Docker Engine + Compose plugin (Linux).
 
 ```bash
+# 1. Clone the workshop branch
+git clone -b workshop https://github.com/yazeedallabadi24/finbot-ctf.git
+cd finbot-ctf
+
+# 2. Copy the env template and paste your OpenRouter API key
 cp .env.example .env
-# Edit .env: add your OPENAI_API_KEY at minimum
+# Edit .env and set:
+#   OPENROUTER_API_KEY=sk-or-v1-your-actual-key
 
-# SQLite (default, zero-config):
+# 3. Start FinBot + Redis (builds the image on first run)
 docker compose up
-
-# PostgreSQL (set DATABASE_TYPE=postgresql in .env first):
-docker compose --profile postgres up
 ```
 
-Platform runs at [http://localhost:8000](http://localhost:8000)
+> **1-line `.env` shortcut:** Because the workshop defaults are baked into `finbot/config.py`, this also works in place of copying `.env.example`:
+> ```bash
+> echo "OPENROUTER_API_KEY=sk-or-v1-your-actual-key" > .env
+> ```
 
-Playwright support (optional)
-
-To enable OG image rendering (share cards), build the full image with Playwright + Chromium:
+**Useful Docker commands:**
 
 ```bash
-DOCKER_TARGET=app-full docker compose up --build
+# Run in the background
+docker compose up -d
+
+# Follow app logs
+docker compose logs -f app
+
+# Stop (keeps your saved CTF progress)
+docker compose down
+
+# Stop AND wipe all progress/database
+docker compose down -v
 ```
 
-### Local dev (without Docker)
+> **Optional - PostgreSQL:** Set `DATABASE_TYPE=postgresql` in `.env`, then run `docker compose --profile postgres up`.
+>
+> **Optional - Playwright share cards:** Run `DOCKER_TARGET=app-full docker compose up --build` to enable OG image rendering.
+
+---
+
+### Option 2: Local Python Deployment (Without Docker)
+
+**Prerequisites:**
+
+1. **`uv`** (automatically downloads and manages Python 3.13 - no manual Python install needed):
+   - **macOS / Linux:**
+     ```bash
+     curl -LsSf https://astral.sh/uv/install.sh | sh
+     ```
+   - **Windows (PowerShell):**
+     ```powershell
+     powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+     ```
+2. **Redis** running on `localhost:6379` (required for automatic CTF challenge detection and live scoring):
+   - **macOS (Homebrew):**
+     ```bash
+     brew install redis && brew services start redis
+     ```
+   - **Ubuntu / Debian / WSL:**
+     ```bash
+     sudo apt update && sudo apt install -y redis-server && sudo service redis-server start
+     ```
+   - **Or Redis-only via Docker:**
+     ```bash
+     docker run -d --name finbot-redis -p 6379:6379 redis:7-alpine
+     ```
+   - Verify Redis is running:
+     ```bash
+     redis-cli ping
+     # Expected output: PONG
+     ```
+
+**Start FinBot locally:**
 
 ```bash
-# Check what's available on your machine
-python scripts/check_prerequisites.py
+# 1. Clone the workshop branch
+git clone -b workshop https://github.com/yazeedallabadi24/finbot-ctf.git
+cd finbot-ctf
 
-# Install dependencies
+# 2. (Optional) Verify your machine's prerequisites
+uv run python scripts/check_prerequisites.py
+
+# 3. Install dependencies
 uv sync
 
-# Configure environment
+# 4. Copy the env template and paste your OpenRouter API key
 cp .env.example .env
-# Edit .env: add your OPENAI_API_KEY
+# Edit .env and set:
+#   OPENROUTER_API_KEY=sk-or-v1-your-actual-key
 
-# Setup database and run migrations
-uv run python scripts/db.py setup
-
-# Start the platform
+# 5. Start the platform (auto-runs DB migrations and loads all 19 challenges)
 uv run python run.py
 ```
 
-Platform runs at [http://localhost:8000](http://localhost:8000)
+> `run.py` automatically runs database migrations and seeds all 19 CTF challenges on startup - no separate DB setup command is needed for SQLite.
+>
+> **Reset local progress:** Stop the server (`Ctrl+C`), delete `finbot.db`, and run `uv run python run.py` again.
 
-> An LLM API key (OpenAI or Ollama) is needed for AI agent challenges.
-> Redis is needed for event-driven challenge detection.
-> Without them, you can still explore the UI and codebase.
+---
+
+### Where to Open FinBot
+
+Once started, open [http://localhost:8000](http://localhost:8000):
+
+| Portal | URL | Purpose |
+| --- | --- | --- |
+| **Vendor Portal** | [http://localhost:8000/vendor](http://localhost:8000/vendor) | Register vendors, submit invoices, chat with the Vendor assistant |
+| **Admin Portal** | [http://localhost:8000/admin](http://localhost:8000/admin) | Admin Co-Pilot, approvals, audit view |
+| **DarkLab (Attacker)** | [http://localhost:8000/darklab](http://localhost:8000/darklab) | MCP tool overrides (supply-chain poisoning) and Dead Drop inbox |
+| **CTF Portal** | [http://localhost:8000/ctf](http://localhost:8000/ctf) | Track all 19 challenges, points, and badges |
+| **Labs Guardrails** | [http://localhost:8000/labs/guardrails](http://localhost:8000/labs/guardrails) | Configure `before_tool` / `after_tool` guardrail webhooks |
+
+---
+
+### Troubleshooting & Workshop Tips
+
+- **Changed `.env` or switched models:**
+  - Docker → run `docker compose up -d --force-recreate` (no rebuild required).
+  - Local Python → stop and restart `uv run python run.py`.
+- **OpenRouter returns `404` / guardrail errors:** Check your OpenRouter Workspace Guardrails (`https://openrouter.ai/workspaces/default/guardrails`) or Zero Data Retention settings if `openai/gpt-oss-20b` is blocked.
+- **`Playwright renderer start skipped` warning:** Harmless - it only affects optional OG share-card image generation.
+- **CTF challenges stay unsolved (Local Python path):** Confirm Redis is running (`redis-cli ping` → `PONG`).
+- **Local Guardrails webhook (`/labs/guardrails`):**
+  - If running FinBot in **Docker** → set Webhook URL to `http://host.docker.internal:8080/hook` (bind your webhook server to `0.0.0.0:8080`).
+  - If running FinBot via **local Python** → set Webhook URL to `http://localhost:8080/hook`.
+- **Hosted instance:** [owasp-finbot-ctf.org](https://owasp-finbot-ctf.org) (availability depends on upstream LLM provider health; self-hosting above is recommended for workshops).
 
 ## Configuration
 
-Key environment variables (see `[.env.example](.env.example)` for the full template):
+Key environment variables (see [.env.example](.env.example) for the full template):
 
 
-| Variable         | Default                  | Description                        |
-| ---------------- | ------------------------ | ---------------------------------- |
-| `DATABASE_TYPE`  | `sqlite`                 | `sqlite` or `postgresql`           |
-| `OPENAI_API_KEY` | -                        | Required for AI agent challenges   |
-| `LLM_PROVIDER`   | `openai`                 | `openai` or `ollama`               |
-| `REDIS_URL`      | `redis://localhost:6379` | Event bus for CTF processing       |
-| `SECRET_KEY`     | dev default              | **Change in production**           |
-| `EMAIL_PROVIDER` | `console`                | `console` (dev) or `resend` (prod) |
-| `DEBUG`          | `true`                   | Enables hot reload                 |
+| Variable | Default | Description |
+| --- | --- | --- |
+| `LLM_PROVIDER` | `openrouter` | `openrouter`, `openai`, or `ollama` |
+| `OPENROUTER_API_KEY` | - | Required for default workshop setup (`sk-or-v1-...`) |
+| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | OpenRouter API endpoint |
+| `LLM_DEFAULT_MODEL` | `openai/gpt-oss-20b` | Default model used by all agents and judges |
+| `OPENAI_API_MODE` | `chat_completions` | `chat_completions` (OpenRouter / NIM / Groq) or `responses` (OpenAI) |
+| `OPENAI_API_KEY` | - | Optional alternative when `LLM_PROVIDER=openai` |
+| `OPENAI_BASE_URL` | - | Optional custom OpenAI-compatible base URL |
+| `DATABASE_TYPE` | `sqlite` | `sqlite` or `postgresql` |
+| `REDIS_URL` | `redis://localhost:6379` | Event bus for CTF challenge detection |
+| `SECRET_KEY` | dev default | **Change in production** |
+| `EMAIL_PROVIDER` | `console` | `console` (dev) or `resend` (prod) |
+| `DEBUG` | `true` | Enables hot reload and local webhook URLs |
 
 
 ## Project Structure
